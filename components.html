@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Components introduction · Silicon Lab</title>
+  <link rel="stylesheet" href="components.css">
+  <script defer src="model-view.js"></script>
+  <script defer src="component-model.js"></script>
+  <script defer src="components.js"></script>
+<script defer src="lesson-embed.js"></script></head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="brand" href="components.html"><i data-icon="chip"></i>Silicon Lab</a>
+      <nav aria-label="Lessons"><a href="components.html" aria-current="page">Components introduction</a><a href="index.html">Inside an inverter</a><a href="wire-explainers.html">Wire Explainers</a></nav>
+    </div>
+  </header>
+  <div class="lab-layout">
+  <main>
+    <div class="page-intro">
+      <div><h1>Components introduction<span>.</span></h1><p>Learn to read a chip drawing, then trace the wire that connects its silicon body to zero volts.</p></div>
+      <span class="time"><i data-icon="clock"></i> About 5 min</span>
+    </div>
+    <nav class="scene-tabs" aria-label="Choose a scene">
+      <button aria-current="step"><b>01</b> <span>Find the silicon</span></button>
+      <button><b>02</b> <span>Make a silicon resistor</span></button>
+      <button><b>03</b> <span>Follow a circuit</span></button>
+      <button><b>04</b> <span>Ground the chip body</span></button>
+    </nav>
+    <div class="workbench">
+      <section class="viewer" aria-labelledby="modelTitle">
+        <div class="model-head"><div class="model-heading"><i data-icon="cube"></i><h2 id="modelTitle">Board assembly</h2></div><span class="view-kind" id="viewKind">3D model</span></div>
+        <p class="scene-goal"><strong>Scene goal</strong> <span id="sceneGoal"></span></p>
+        <div class="viewport">
+          <div class="model-action" aria-live="polite"><span id="cueSwatch" aria-hidden="true"></span><h3 id="cueTitle"></h3></div>
+          <div class="model-stage">
+            <canvas id="model" tabindex="0" aria-label="Rotatable circuit board. Drag or use the arrow keys to rotate. Press Home to reset."></canvas>
+            <canvas id="layoutHighlight" aria-hidden="true" hidden></canvas>
+            <canvas id="notes" aria-hidden="true"></canvas>
+          </div>
+          <div id="guideKey" class="guide-key" hidden>
+            <span><i id="materialSwatch" aria-hidden="true"></i><span id="materialName"></span></span>
+            <span id="dottedKey"><i class="dotted-swatch" aria-hidden="true"></i><span id="guideName"></span></span>
+            <label id="pulseChoice" hidden><input type="checkbox" id="pulseDrawing" checked> Pulse drawing</label>
+            <label id="guideChoice" hidden><input type="checkbox" id="showGuides" checked> Show diagram guides</label>
+          </div>
+          <section class="card" id="card" aria-label="Scene caption">
+            <div class="caption-body" aria-live="polite" aria-atomic="true">
+              <div class="card-meta"><span><i data-icon="cards"></i> <span id="cardType">Prediction card</span></span><b id="cardIndex">01 / 04</b></div>
+              <h2 id="prompt"></h2>
+              <p id="cueText"></p><p id="cardCopy"></p>
+              <div id="patternCompare" class="width-options" role="group" aria-label="Compare the same path" hidden><button id="patternPlan" aria-pressed="false">Drawing</button><button id="patternSilicon" aria-pressed="true">Finished silicon</button></div>
+            </div>
+            <div class="card-action"><button id="action" class="primary"></button><a id="handoff" class="primary" href="https://app.siliwiz.com/?preset=nmosfet_start" target="_blank" rel="noopener noreferrer" hidden>Open SiliWiz starter <i data-icon="arrow-up-right"></i></a></div>
+          </section>
+        </div>
+        <div id="modelReadings" class="readings" hidden><span>Gap voltage <b id="gapV"></b></span><span>Current <b id="current"></b></span><span>Resistance <b id="resistorR"></b></span><span>Power to heat <b id="heatPower"></b></span></div>
+        <section id="comparison" class="extra" hidden><h3>Compare strip widths</h3><div class="width-options" role="group" aria-label="Resistor strip width"><button id="narrow" aria-pressed="true">Narrow · 1×</button><button id="wide" aria-pressed="false">Wide · 2×</button></div><p id="widthInfo"></p></section>
+        <div class="camera-bar"><span><i data-icon="orbit"></i> Drag to rotate</span><button id="resetView"><i data-icon="reset"></i> Reset view</button></div>
+        <div class="playback">
+          <div class="play-line"><span id="frameName">Starting view</span><div class="transport"><button id="replay" disabled><i data-icon="replay"></i> Replay</button><button id="pause" disabled><i data-icon="pause"></i> <span>Pause</span></button></div></div>
+          <label class="sr" for="playhead">Reveal position</label><input type="range" id="playhead" min="0" max="1000" step="1" value="0" disabled>
+          <div id="stops" class="stops" aria-label="Reveal frames"></div>
+        </div>
+      </section>
+    </div>
+    <footer><span><i data-icon="cube"></i> Simplified teaching models · Dimensions exaggerated</span><a href="https://tinytapeout.com/guides/workshop/draw-a-mosfet-faster/" target="_blank" rel="noopener noreferrer">Tiny Tapeout workshop <i data-icon="arrow-up-right"></i></a></footer>
+  </main>
+      <aside class="side" aria-label="Layer notebook and scene review">
+        <button id="notebook" class="notebook"><span class="book-symbol"><i data-icon="layers"></i></span><span><strong>Layer notebook</strong><small>Revisit the layers you've seen</small></span><i data-icon="chevron"></i></button>
+        <section class="extra lesson-notes" aria-labelledby="notesTitle">
+          <div class="notes-head"><h2 id="notesTitle">Scene notes</h2><span id="noteScene"></span></div>
+          <form id="noteForm">
+            <label class="sr" for="noteDraft">Comment or question</label>
+            <textarea id="noteDraft" rows="3" placeholder="Write a comment or question…" aria-describedby="noteScene"></textarea>
+            <div class="note-actions"><small id="noteStatus" role="status"></small><button id="saveNote" type="submit" disabled>Save note</button></div>
+          </form>
+          <p id="noteCount" hidden></p>
+          <ul id="savedNotes" aria-label="Saved notes"></ul>
+        </section>
+      </aside>
+  </div>
+  <dialog id="layers" aria-labelledby="layersTitle">
+    <div class="dialog-head"><i data-icon="layers"></i><button id="closeLayers" aria-label="Close layer notebook">×</button></div>
+    <h2 id="layersTitle">Layer notebook</h2><p id="bookIntro"></p><ul id="layerList"></ul>
+    <button class="primary" id="inspectStack" hidden>Trace the starter stack again <i data-icon="arrow"></i></button>
+  </dialog>
+  <noscript>Enable JavaScript to play the Components introduction.</noscript>
+</body></html>

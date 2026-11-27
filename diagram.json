@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "author": "Silicon Lab, adapted from the Tiny Tapeout Wokwi template by Uri Shaked",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-dip-switch-8", "id": "sw1", "top": -176.5, "left": -94.5, "rotate": 90, "attrs": {} },
+    { "type": "wokwi-vcc", "id": "vcc", "top": -229.64, "left": -115.2, "attrs": {} },
+    { "type": "board-tt-block-input", "id": "ttin", "top": -228.13, "left": 4.8, "attrs": { "verilogRole": "input" } },
+    { "type": "wokwi-gate-and-2", "id": "and1", "top": -192, "left": 172.8, "attrs": {} },
+    { "type": "wokwi-gate-or-2", "id": "or1", "top": -192, "left": 288, "attrs": {} },
+    { "type": "wokwi-junction", "id": "yj", "top": -182.4, "left": 374.4, "attrs": {} },
+    { "type": "board-tt-block-output", "id": "ttout", "top": -208.93, "left": 441.6, "attrs": { "verilogRole": "output" } },
+    { "type": "wokwi-7segment", "id": "display", "top": -183.24, "left": 633.88, "attrs": { "common": "cathode" } },
+    { "type": "wokwi-gnd", "id": "gnd", "top": -76.8, "left": 647.4, "attrs": {} },
+    { "type": "wokwi-text", "id": "labels", "top": -86.4, "left": -96, "attrs": { "text": "B = switch 2 (IN1)    C = switch 3 (IN2)\nY = OUT0, top display segment" } }
+  ],
+  "connections": [
+    [ "vcc:VCC", "sw1:1a", "red", [] ],
+    [ "vcc:VCC", "sw1:2a", "red", [] ],
+    [ "vcc:VCC", "sw1:3a", "red", [] ],
+    [ "sw1:1b", "ttin:EXTIN0", "green", [] ],
+    [ "sw1:2b", "ttin:EXTIN1", "green", [] ],
+    [ "sw1:3b", "ttin:EXTIN2", "green", [] ],
+    [ "ttin:IN1", "and1:B", "green", [] ],
+    [ "ttin:IN2", "or1:B", "green", [ "h19.2", "v67.2", "h134.4" ] ],
+    [ "and1:OUT", "or1:A", "blue", [] ],
+    [ "or1:OUT", "yj:J", "violet", [] ],
+    [ "yj:J", "ttout:OUT0", "violet", [] ],
+    [ "yj:J", "and1:A", "violet", [ "v-67.2", "h-220.8", "v57.6" ] ],
+    [ "ttout:EXTOUT0", "display:A", "green", [ "h19.2", "v-28.8", "h96" ] ],
+    [ "display:COM.1", "gnd:GND", "black", [] ]
+  ],
+  "dependencies": {}
+}

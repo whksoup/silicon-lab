@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Wire Explainers · Silicon Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="two-gates.css">
+  <link rel="stylesheet" href="wire-explainers.css">
+  <script defer src="two-gate-model.js"></script>
+  <script defer src="wire-model.js"></script>
+  <script defer src="wire-components.js"></script>
+  <script defer src="wire-workshop.js"></script>
+  <script defer src="wire-camera.js"></script>
+  <script defer src="wire-gesture.js"></script>
+  <script defer src="wire-explainers.js"></script>
+  <script defer src="wire-workspace.js"></script>
+</head>
+<body class="wx-page">
+<header class="wx-masthead"><a href="components.html" class="brand"><span class="mark" aria-hidden="true">⬡</span>Silicon Lab</a><span class="head-divider"></span><h1>Wire Explainers</h1><button id="wx-open" aria-controls="wx-sandbox" aria-expanded="true" hidden>Open sandbox</button></header>
+<main class="pilot wx-studio" id="wx-studio" data-layout="split">
+  <section class="wx-reference" aria-labelledby="wx-module-heading">
+    <div class="wx-pane-heading"><h2 id="wx-module-heading">Learning modules</h2>
+      <label class="sr" for="wx-module">Learning module</label><select id="wx-module">
+        <optgroup id="wx-lessons" label="Wokwi workshop"></optgroup>
+        <optgroup label="References"><option value="components">Components introduction</option><option value="inverter">Inside an inverter</option></optgroup>
+      </select>
+    </div>
+    <div class="wx-reference-content" id="wx-references">
+      <article id="wx-challenge" aria-labelledby="wx-challenge-title">
+        <p id="wx-position"></p><h2 id="wx-challenge-title"></h2>
+        <div id="wx-objective" role="status" aria-atomic="true"><h3 id="wx-objective-heading">Learning objective</h3><p id="wx-objective-text"></p></div>
+        <p id="wx-lesson-context" hidden></p>
+        <p id="wx-prompt"></p>
+        <a id="wx-loop-practice" href="#loop" hidden>Practice the two-gate loop on its own</a>
+        <section id="wx-hints" aria-labelledby="wx-diagram-title">
+          <div class="wx-diagram-head"><h3 id="wx-diagram-title">Start diagram</h3><button id="wx-enlarge" type="button" aria-label="Enlarge workshop diagram">Enlarge</button></div>
+          <svg class="wx-reference-diagram" id="wx-start-diagram" role="img" aria-label="Workshop parts"></svg>
+          <p id="wx-hint-text" aria-live="polite"></p>
+          <div class="wx-diagram-actions"><button id="wx-copy-starter" title="Create a new sandbox board with the unwired parts">Copy starter to sandbox</button>
+            <button id="wx-hint">Show a hint</button><button id="wx-previous-hint" hidden>Previous hint</button></div>
+          <p id="wx-copy-result" role="status"></p>
+        </section>
+        <h3>Demonstrate on your board</h3><ul id="wx-checks" aria-live="polite"></ul>
+        <div id="wx-selector-results" hidden>
+          <table><caption>Observed lamp for each A/B setting</caption>
+            <thead><tr><th scope="col">Select</th><th scope="col">00</th><th scope="col">01</th><th scope="col">10</th><th scope="col">11</th></tr></thead>
+            <tbody id="wx-selector-rows"></tbody>
+          </table><p>– untried · ✓ matches · × differs</p>
+        </div>
+        <div id="wx-endings" hidden><button id="wx-keep">Save ending &amp; start next run</button><div id="wx-comparison"></div></div>
+        <div class="wx-lesson-nav"><button id="wx-next">Next module</button><button id="wx-restart">Restart exercise</button></div>
+        <p id="wx-after" hidden></p>
+        <details id="wx-coverage" hidden><summary>Workshop coverage</summary><p></p></details>
+        <a id="wx-counter-example" href="https://wokwi.com/projects/442977436543634433" target="_blank" rel="noreferrer" hidden>Explore the two-bit counter in Wokwi</a>
+        <details id="wx-transfer" hidden><summary>Try it in Wokwi</summary>
+          <p>Open a copy of the Tiny Tapeout starter and paste the prepared circuit into its diagram.json tab. For the open chain, move the return wire to IN0. Import either two-gate diagram here to try your wiring.</p>
+          <div class="file-actions"><a href="https://wokwi.com/projects/354858054593504257" target="_blank" rel="noreferrer">Wokwi starter</a><a href="diagram.json" download>Download diagram.json</a><label for="wx-import">Import diagram.json</label><input type="file" id="wx-import" accept=".json,application/json"></div><p id="wx-file-status" role="status"></p>
+        </details>
+      </article>
+    </div>
+  </section>
+  <div id="wx-divider" role="separator" tabindex="0" aria-label="Resize learning modules and sandbox" aria-orientation="vertical" aria-controls="wx-references wx-sandbox" title="Drag to resize the panes, or use the arrow keys"></div>
+  <section id="wx-sandbox" aria-labelledby="wx-sandbox-heading">
+    <div class="wx-pane-heading"><h2 id="wx-sandbox-heading">Circuit sandbox</h2>
+      <div class="wx-pane-actions"><button id="wx-expand" aria-pressed="false" title="Give the sandbox more room">Expand</button><button id="wx-collapse" aria-controls="wx-sandbox" aria-expanded="true">Collapse</button></div>
+    </div>
+    <div class="wx-sandbox-body">
+      <nav class="wx-board-strip" aria-label="Sandbox boards"><div id="wx-boards" role="group" aria-label="Choose board"></div><button id="wx-new-board">+ New board</button><button id="wx-rename-board">Rename</button></nav>
+    <div class="wx-command">
+      <button id="wx-play" title="Trace the circuit with its current inputs"><span id="wx-play-icon" aria-hidden="true">▶</span> <span id="wx-play-label">Play</span></button>
+      <label for="wx-preset">Starting circuit</label><select id="wx-preset"><option value="workshop" hidden>Module circuit</option><option id="wx-worked-example" value="worked">Open wired example</option><option value="loop">Two-gate feedback</option><option value="puzzle">Wokwi gate puzzle</option><option value="blank">Blank circuit</option><option value="custom" hidden>My circuit</option></select>
+      <div class="wx-edits"><button id="wx-undo" disabled>Undo</button><button id="wx-redo" disabled>Redo</button></div>
+    </div>
+    <div class="wx-layout">
+      <section class="wx-card"><div class="wx-board-head"><h2>Workbench</h2><div class="wx-tools" role="group" aria-label="Canvas tools"><button id="wx-select" aria-pressed="true" title="Select and edit (V)">Select <kbd>V</kbd></button><button id="wx-hand" aria-pressed="false" title="Pan the canvas (H)">Hand <kbd>H</kbd></button></div></div>
+        <div class="wx-palette" id="wx-palette"><strong>Add part</strong><div id="wx-parts"></div><div id="wx-library"></div></div>
+        <div class="wx-stage">
+          <div class="wx-viewport" id="wx-viewport"><svg id="wx-board" role="group" tabindex="0" aria-label="Editable logic circuit" aria-describedby="wx-gesture-help"></svg></div>
+          <div class="wx-zoom" role="group" aria-label="Canvas zoom"><button id="wx-out" aria-label="Zoom out">−</button><output id="wx-zoom-level" aria-label="Zoom level">100%</output><button id="wx-in" aria-label="Zoom in">+</button><button id="wx-fit">Fit</button></div>
+        </div>
+        <details class="wx-gestures"><summary>Canvas controls</summary><p id="wx-gesture-help">V selects. Drag a box around parts or Shift-click to select several. H, Space-drag, or right-drag pans. Roll the mouse wheel to zoom. On a trackpad or touchscreen, pinch to zoom. Hold Enter on a focused pushbutton to keep it pressed.</p><label for="wx-device">Navigation device</label> <select id="wx-device"><option value="auto">Auto</option><option value="mouse">Mouse · wheel zooms</option><option value="trackpad">Trackpad · scroll pans</option></select></details>
+        <p id="wx-message" role="status"></p>
+        <div class="wx-play-controls" id="wx-play-controls">
+          <label for="wx-speed">Speed <output id="wx-rate">1×</output></label><input type="range" id="wx-speed" min="0.5" max="3" value="1" step="0.25">
+          <label><input type="checkbox" id="wx-markers" checked> Signal markers</label><button id="wx-replay" disabled>Replay last flip</button><button id="wx-finish" hidden>Skip to result</button>
+        </div>
+      </section>
+      <aside class="wx-card wx-inspector">
+        <h2 id="wx-side-title">Part inspector</h2>
+        <div id="wx-inspect"><p id="wx-detail"></p><label id="wx-label-field" hidden>Label<input id="wx-label" maxlength="24"></label>
+          <label id="wx-type-field" hidden>Gate type<select id="wx-type"></select></label>
+          <button id="wx-group" hidden>Group as component</button>
+          <button id="wx-inside" hidden>Open instance</button>
+          <button id="wx-duplicate" hidden>Place another instance</button>
+          <button id="wx-remove" hidden>Remove selection</button>
+        </div>
+        <p id="wx-rule" role="tooltip" hidden></p>
+        <div id="wx-explain" hidden><h2>Gate activity</h2><ol id="wx-log" aria-label="Events for the current trace"></ol></div>
+      </aside>
+    </div>
+    <details class="wx-card wx-history" id="wx-history" open><summary>Signal history</summary><div id="wx-history-cursor" hidden><span></span> <button id="wx-live">Return to live board</button></div><div><table><thead id="wx-columns"></thead><tbody id="wx-rows"></tbody></table></div></details>
+    <p class="wx-source">Red is 0, green is 1, and ? is unresolved. Playback slows each change so you can follow the order. <a href="https://wokwi.com/projects/346660796151890516" target="_blank" rel="noreferrer">Original Wokwi gate puzzle</a></p>
+    </div>
+  </section>
+</main>
+<dialog id="wx-diagram-dialog" class="wx-component-dialog" aria-labelledby="wx-enlarged-title">
+  <h2 id="wx-enlarged-title"></h2><svg id="wx-enlarged-diagram" class="wx-reference-diagram" role="img" aria-label="Workshop parts"></svg>
+  <p id="wx-enlarged-hint"></p><div class="wx-dialog-actions"><button id="wx-close-diagram" autofocus>Close diagram</button></div>
+</dialog>
+<dialog id="wx-board-dialog" aria-labelledby="wx-dialog-title"><form id="wx-board-form">
+  <h2 id="wx-dialog-title">New board</h2><label for="wx-board-name">Board name</label><input id="wx-board-name" maxlength="40" required autocomplete="off">
+  <div><button type="button" id="wx-cancel-name">Cancel</button><button id="wx-confirm-name" type="submit">Create board</button></div>
+</form></dialog>
+<dialog id="wx-group-dialog" class="wx-component-dialog" aria-labelledby="wx-group-title"><form id="wx-group-form">
+  <h2 id="wx-group-title">Make a component</h2><label>Component name<input id="wx-group-name" required maxlength="24"></label>
+  <fieldset id="wx-port-fields"><legend>Exposed pins</legend></fieldset>
+  <div class="wx-dialog-actions"><button id="wx-cancel-group" type="button">Cancel</button><button class="wx-primary">Save &amp; compact</button></div>
+</form></dialog>
+<dialog id="wx-inside-dialog" class="wx-component-dialog" aria-labelledby="wx-inside-title">
+  <h2 id="wx-inside-title"></h2><p id="wx-inside-moment"></p>
+  <svg id="wx-inside-circuit" aria-hidden="true"></svg>
+  <div id="wx-inside-table"></div><div class="wx-dialog-actions"><button id="wx-close-inside">Back to board</button></div>
+</dialog>
+</body>
+</html>
