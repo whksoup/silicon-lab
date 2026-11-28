@@ -7,5 +7,6 @@ __pycache__/
 .env.*
 .venv/
 node_modules/
+/.pages-preview/
 .DS_Store
 Thumbs.db

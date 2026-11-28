@@ -4,6 +4,8 @@ Silicon Lab helps beginners connect the chip they draw to the behavior they see.
 
 ## Open Silicon Lab
 
+The GitHub Pages edition is prepared for [the public workshop](https://whksoup.github.io/silicon-lab/). Once published, anyone can open an exercise there. **Copy exercise link** shares its lesson ID. Learners keep their own boards and evidence in their browser. The launcher below also supports local scene review and the optional inverter tutor. See the [Pages release and rollback guide](docs/pages-release.md) for preview and publication.
+
 On a new computer, clone this repository and install Python 3.9 or later. On Windows, open the [launchers folder](launchers/) and double-click **Wire Explainers.bat**, **SiliWiz Components.bat**, or **SiliWiz Inverter.bat**. The components and inverter prototypes run locally. The SiliWiz drawing activity opens the hosted editor. For development setup, a source map and test commands, see [AGENTS.md](AGENTS.md).
 
 With Python 3.9 or later installed, double-click `Open Silicon Lab.cmd` on Windows or run `python server.py` from this folder. The browser opens **Wire Explainers**. On a fresh board, connect the switch output to the lamp input, then press the switch. Choose **Components introduction** in the module picker for the four-scene introduction.

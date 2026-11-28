@@ -52,6 +52,17 @@ function createWireGesture(options) {
     const pin = Number(jack?.dataset?.pin);
     return node && Number.isInteger(pin) ? { id:jack.dataset.terminal || node.dataset.node, pin } : null;
   }
+  function nearby(event, start) {
+    const choices=[];
+    for(const jack of board.querySelectorAll(".jack[data-pin]")) {
+      const endpoint=endpointAt(jack);
+      if(start && !compatible(start,endpoint)) continue;
+      const p=screenPoint(endpoint);
+      if(p && Math.hypot(p.x-event.clientX,p.y-event.clientY)<=24)
+        choices.push({...endpoint,label:jack.getAttribute("aria-label")});
+    }
+    return choices;
+  }
   function updateTarget(event) {
     clearTarget();
     const hit = document.elementFromPoint(event.clientX,event.clientY);
@@ -107,7 +118,7 @@ function createWireGesture(options) {
   function begin(event) {
     pending.started = true;
     try { board.setPointerCapture(event.pointerId); } catch { /* Window listeners still track the gesture. */ }
-    onStart?.();
+    onStart?.(pending.start);
     const path = document.createElementNS(SVG,"path");
     path.setAttribute("class","wx-wire-ghost");
     path.setAttribute("fill","none");
@@ -123,7 +134,8 @@ function createWireGesture(options) {
     active.ghost?.remove();
     try { if (board.hasPointerCapture?.(active.pointerId)) board.releasePointerCapture(active.pointerId); } catch { /* Capture may already be gone. */ }
     if (!active.started) return;
-    if (active.target && compatible(active.start,active.target)) {
+    if(active.choices?.length>1) options.onChoices(active.start,active.choices);
+    else if (active.target && compatible(active.start,active.target)) {
       const pair=sourceTarget(active.start,active.target);
       onConnect?.(pair.from,pair.to);
     } else onCancel?.();
@@ -138,7 +150,7 @@ function createWireGesture(options) {
     if (active.started) onCancel?.();
   }
   function pointerDown(event) {
-    if (destroyed || pending || !event.isPrimary || event.button !== 0) return;
+    if (destroyed || pending || !event.isPrimary || event.button !== 0 || options.disabled?.()) return;
     const start=jackFrom(event.target);
     if (!start) return;
     pending={ pointerId:event.pointerId, start, x:event.clientX, y:event.clientY, started:false,
@@ -161,6 +173,10 @@ function createWireGesture(options) {
     }
     if (pending.started) {
       paint(event);
+      if(event.pointerType==="touch" && board.contains(document.elementFromPoint(event.clientX,event.clientY))) {
+        pending.choices=nearby(event,pending.start);
+        if(pending.choices.length===1) pending.target=pending.choices[0];
+      }
       suppressedPointerId=event.pointerId;
       clearTimeout(clearSuppressedClick);
       clearSuppressedClick=setTimeout(()=>{ suppressedPointerId=null; },0);
@@ -201,7 +217,7 @@ function createWireGesture(options) {
   window.addEventListener("blur",blur);
 
   return {
-    cancel,
+    cancel,nearby,
     destroy() {
       if (destroyed) return;
       cancel(); destroyed=true;

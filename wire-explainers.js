@@ -12,6 +12,9 @@
   let camera, wireGesture, library, activeId, drag = null, suppressClick = false;
   const sessions = new Map();
   let historyIndex = null;
+  let multiple = false, returning = false;
+  let storedLibrary=null;
+  const unsavedBoards=new Set();
   const groupOwner = id => WireComponents.owner(graph,id);
   const visibleNodes = () => WireComponents.visible(graph);
   const displayValues = () => historyIndex === null ? values : history[historyIndex].values;
@@ -24,6 +27,7 @@
     ...["AND","OR","NOT","NAND","NOR","XOR","XNOR"].map(type => [type, type])
   ];
   const edgeKey = wire => wire.to + ":" + wire.pin;
+  const newBoardId=()=>"board-"+(crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"));
   const nodeById = id => graph.nodes.find(part => part.id === id) || graph.groups?.find(g=>g.id===id);
   const selectedIds = () => selected?.nodes || (selected?.node ? [selected.node] : []);
   function selectParts(ids) {
@@ -39,7 +43,7 @@
     const group=groupOwner(id), terminal=group && WireComponents.terminal(group,id,pin);
     return terminal ? group.label+"."+terminal.label : name(id)+"."+pinName(id,pin);
   }
-  const buildHelp = "Drag between pins to wire. Press a colored switch face to run a change, or drag its frame to move it.";
+  const buildHelp = "Tap a pin, then a highlighted pin to connect. Tap the first pin again to cancel. You can also drag a wire.";
   function report() {
     if (!graph.nodes.length) return "Add a switch and a lamp to start a circuit.";
     if (status === "unstable") return "The circuit did not settle. Oscillating signals are marked ?.";
@@ -81,8 +85,10 @@
   function loadLibrary() {
     let original;
     try {
-      const data = JSON.parse(localStorage.getItem(boardsKey));
+      try {storedLibrary=localStorage.getItem(boardsKey);} catch { /* Try the current history entry. */ }
+      const data = window.history.state?.wireLibrary || JSON.parse(storedLibrary);
       if (data?.boards?.length && data.boards.every(b=>typeof b.id==="string" && typeof b.name==="string" && validGraph(b.graph))) {
+        returning=true;
         for(const b of data.boards) {
           WireWorkshop.restoreFeedbackRuns(b.graph);
           WireWorkshop.updateCounterNames(b.graph);
@@ -93,19 +99,84 @@
     } catch { /* Individual browsers may disable storage. */ }
     try { original = JSON.parse(localStorage.getItem(storeKey)); } catch { /* Start with the example. */ }
     const legacy=validGraph(original);
+    returning=legacy;
     if(legacy) WireWorkshop.updateCounterNames(original);
     return {active:"board-1",boards:[{id:"board-1",name:legacy?"Board 1":"Light a lamp",graph:legacy?original:WireWorkshop.starter("lamp")}]};
   }
+  function circuitKey() {
+    // Older versions can edit the graph without updating a newer checkpoint.
+    return JSON.stringify([graph.nodes.map(n=>[n.id,n.type]),graph.wires.map(w=>[w.from,w.to,w.pin])]);
+  }
+  // A classroom link may open another attempt in a second tab. Merge its
+  // boards before writing our active attempt back to the shared library.
+  function syncLibrary() {
+    const raw=localStorage.getItem(boardsKey);
+    if(!raw || raw===storedLibrary) return;
+    const incoming=JSON.parse(raw);
+    if(!Array.isArray(incoming?.boards)) return;
+    for(const entry of incoming.boards) {
+      if(entry.id===activeId || unsavedBoards.has(entry.id) || !validGraph(entry.graph)) continue;
+      const i=library.boards.findIndex(b=>b.id===entry.id);
+      if(i<0) library.boards.push(entry);
+      else if(JSON.stringify(library.boards[i])!==JSON.stringify(entry)) {
+        library.boards[i]=entry;sessions.delete(entry.id);
+      }
+    }
+    Object.assign(library.lastLessonBoard ||= {},incoming.lastLessonBoard);
+    for(const def of incoming.components || []) {
+      if(!(library.components ||= []).some(d=>JSON.stringify(d)===JSON.stringify(def))) library.components.push(def);
+    }
+    storedLibrary=raw;
+    showBoards();showLibrary();
+  }
   function save() {
-    library.boards.find(b=>b.id===activeId).graph = graph;
-    library.active=activeId;
-    if(graph.lesson) (library.lastLessonBoard ||= {})[graph.lesson]=activeId;
-    try { localStorage.setItem(boardsKey,JSON.stringify(library)); } catch { /* All boards still work in this tab. */ }
+    const entry=library.boards.find(b=>b.id===activeId);
+    entry.graph = graph;
+    // The animation illustrates an already computed transition. Checkpoint its
+    // settled end and evidence together, even if the page closes mid-edge.
+    let settled=playback?.returnValues || playback?.result.values || values;
+    let settledStatus=playback?.returnStatus || playback?.result.status || status;
+    const rows=history.slice();
+    function record(id,target,before,after) {
+      rows.push({id,target,before,values:after,action:name(id)+" → "+target});
+    }
+    if(playback?.id && !playback.replay) record(playback.id,playback.target,playback.before,settled);
+    const release=held || releaseAfterFlip;
+    if(release && settled[release]===1) {
+      const result=model.drive(graph,settled,release,0);
+      record(release,0,settled,result.values);
+      settled=result.values; settledStatus=result.status;
+    }
+    entry.simulation={circuit:circuitKey(),values:settled,status:settledStatus,history:rows};
+    library.active=activeId;unsavedBoards.add(activeId);
+    const markLatest=()=>{if(graph.lesson) (library.lastLessonBoard ||= {})[graph.lesson]=activeId;};
+    try {
+      syncLibrary();markLatest();
+      const raw=JSON.stringify(library);
+      localStorage.setItem(boardsKey,raw);storedLibrary=raw;unsavedBoards.clear();
+      $("wx-save-warning").hidden=true;
+      if(window.history.state?.wireLibrary) {
+        const state={...window.history.state};delete state.wireLibrary;window.history.replaceState(state,"");
+      }
+    } catch {
+      markLatest();$("wx-save-warning").hidden=false;
+      try {window.history.replaceState({...window.history.state,wireLibrary:library},"");} catch { /* The live board remains editable. */ }
+    }
+  }
+  function restoreSignals(entry) {
+    resetSignals();
+    const sim=entry.simulation;
+    const valid=v=>v && graph.nodes.every(n=>[0,1,null].includes(v[n.id]));
+    if(!sim || sim.circuit!==circuitKey() || !valid(sim.values) || !Array.isArray(sim.history) || !sim.history.length ||
+      !sim.history.every(row=>row && valid(row.values) && typeof row.action==="string" &&
+        (!row.id || (nodeById(row.id) && valid(row.before))))) return;
+    values={...sim.values}; status=sim.status; history=sim.history.slice(); syncWires();
   }
   function updateAfterEdit(kind) {
     historyIndex=null;
     if (kind === "preset") resetSignals();
     if (kind === "wiring") {
+      if(graph.runs?.length) graph.runStart=graph.runs.length;
       const result = model.evaluate(graph,values);
       values=result.values; status=result.status; syncWires();
       history=[{action:"Wiring changed",values:{...values}}];
@@ -118,7 +189,6 @@
     undo.push({graph:before,kind});
     if (undo.length > 80) undo.shift();
     redo.length = 0;
-    if(kind==="wiring" && graph.runs?.length) graph.runStart=graph.runs.length;
     if (kind !== "preset") graph.preset = "custom";
     updateAfterEdit(kind);
   }
@@ -127,7 +197,11 @@
     prepareEdit();
     const edit=source.pop();
     destination.push({graph:JSON.stringify(graph),kind:edit.kind});
+    const previous=graph;
     graph = JSON.parse(edit.graph);
+    if(edit.kind==="layout") {
+      graph.runs=previous.runs;graph.runStart=previous.runStart;
+    }
     selected = firstPin = null;
     updateAfterEdit(edit.kind); message(buildHelp);
   }
@@ -212,7 +286,8 @@
     const point = port(part,pin), output = pin === -1;
     const label = part.label + " " + (output ? "output" : "input " + pinName(part.id,pin));
     const pending = firstPin?.id === part.id && firstPin.pin === pin;
-    const g = S("g", { class:"jack" + (output ? " output" : "") + (pending ? " pending" : ""),
+    const compatible=firstPin && (firstPin.pin===-1)!==output;
+    const g = S("g", { class:"jack" + (output ? " output" : "") + (pending ? " pending" : "") + (compatible?" compatible":""),
       transform:`translate(${point.x-part.x} ${point.y-part.y})`, "data-pin":pin,
       tabindex:0, role:"button", "aria-label":label });
     g.append(S("title",{},label),S("circle",{r:12,fill:"transparent"}),S("circle",{class:"socket",r:5.5}));
@@ -398,6 +473,9 @@
     if(!graph.nodes.length) board.append(S("text",{x:325,y:142,"text-anchor":"middle",fill:"#546959"},"Add a switch, a gate, and a lamp to begin."));
   }
   function showInspector() {
+    $("wx-selection").hidden=!multiple;
+    $("wx-selection-count").textContent=selectedIds().length+" selected";
+    $("wx-multiple").textContent=multiple?"Continue selecting · "+selectedIds().length:"Select multiple";
     const n = selected?.node && nodeById(selected.node);
     const w = selected?.edge && graph.wires.find(wire=>edgeKey(wire)===selected.edge);
     $("wx-label-field").hidden = !n;
@@ -446,6 +524,7 @@
     $("wx-explain").hidden=!$("wx-log").childElementCount;
     playbackControls();
     renderBoard(); showInspector(); showHistory();
+    showSwitches();
     document.dispatchEvent(new Event("wirestate"));
   }
 
@@ -537,6 +616,7 @@
     const p = playback, e = p.events[p.index], n = nodeById(e.id);
     p.current = e; p.elapsed = 0; p.tracks = []; p.preview = null; p.distance = 0;
     values[e.id] = e.value;
+    updateReadings();
     renderBoard();
     if (e.kind === "gate") {
       const text = describeGate(e,n);
@@ -599,6 +679,7 @@
         const target = nodeById(t.w.to);
         if (target.type === "LAMP") {
           values[target.id] = e.value;
+          updateReadings();
           const lamp = board.querySelector(`[data-node="${target.id}"]`);
           lamp.classList.remove("zero","one","unknown"); lamp.classList.add(tone(e.value));
           lamp.querySelector(".source-bit").textContent = bit(e.value);
@@ -626,7 +707,7 @@
     values = {...(p.returnValues || p.result.values)}; status = p.returnStatus || p.result.status;
     if (p.id && !p.replay) history.push({id:p.id,target:p.target,before:p.before,action:name(p.id)+" → "+p.target,values:{...values}});
     if (p.truncated) log("Repeated changes are omitted after the first 30 events.");
-    playback = null; syncWires(); render(); log(report()); message(report());
+    playback = null; syncWires(); save(); render(); log(report()); message(report());
     if (releaseAfterFlip) {
       const id = releaseAfterFlip;
       releaseAfterFlip = null;
@@ -676,6 +757,7 @@
       truncated,index:0,paused:false,last:performance.now()};
     $("wx-log").replaceChildren(); $("wx-rule").hidden = true;
     playbackControls(); startEvent(); raf = requestAnimationFrame(tick);
+    save();
     document.dispatchEvent(new Event("wirestate"));
   }
   function togglePause() {
@@ -713,15 +795,16 @@
     if (id===activeId) return;
     pauseBoard();
     const events = Array.from($("wx-log").children, item=>item.textContent);
-    sessions.set(activeId,{selected,firstPin,undo,redo,values,delivered,history,historyIndex,status,playback,releaseAfterFlip,
+    sessions.set(activeId,{selected,firstPin,multiple,undo,redo,values,delivered,history,historyIndex,status,playback,releaseAfterFlip,
       camera:camera.snapshot(),events,message:$("wx-message").textContent,speed:$("wx-speed").value,markers:$("wx-markers").checked});
     if (playback) { playback.tracks=[]; playback.preview=null; }
     const next=library.boards.find(b=>b.id===id), prior=sessions.get(id);
     activeId=id; graph=next.graph;
     selected=firstPin=playback=held=releaseAfterFlip=null;
+    multiple=false;
     undo=[]; redo=[];
     if (prior) {
-      ({selected,firstPin,undo,redo,values,delivered,history,historyIndex,status,playback,releaseAfterFlip}=prior);
+      ({selected,firstPin,multiple,undo,redo,values,delivered,history,historyIndex,status,playback,releaseAfterFlip}=prior);
       $("wx-speed").value=prior.speed; $("wx-markers").checked=prior.markers;
       render();
       if (playback && historyIndex===null) {
@@ -733,7 +816,7 @@
       sessions.delete(id);
     } else {
       $("wx-speed").value="1"; $("wx-markers").checked=!reducedMotion.matches;
-      resetSignals(); render(); message(buildHelp);
+      restoreSignals(next); render(); message(buildHelp);
     }
     $("wx-rate").textContent=$("wx-speed").value+"×";
     if (prior) camera.restore(prior.camera); else camera.fit();
@@ -758,9 +841,12 @@
     const dialog=$("wx-board-dialog"), create=dialog.dataset.action==="create";
     dialog.close();
     if (create) {
-      const id="board-"+(library.boards.length+1);
+      const id=newBoardId();
       library.boards.push({id,name:title,graph:preset("blank")}); switchBoard(id);
-    } else { library.boards.find(b=>b.id===activeId).name=title; showBoards(); save(); }
+    } else {
+      library.boards.find(b=>b.id===activeId).name=title;showBoards();save();
+      document.dispatchEvent(new Event("wirestate"));
+    }
   };
   function pressButton(id) {
     if (held) return;
@@ -778,10 +864,86 @@
     if (playback) releaseAfterFlip = id;
     else if (values[id] === 1) beginDrive(id,0);
   }
+  function showSwitches() {
+    const controls=$("wx-switches");
+    const switches=graph.nodes.filter(n=>n.type==="SWITCH");
+    const key=JSON.stringify(switches.map(n=>[n.id,n.label]));
+    if(controls.dataset.key!==key) {
+      controls.dataset.key=key;
+      controls.replaceChildren(...switches.map(n=>{
+        const button=document.createElement("button");
+        button.dataset.switch=n.id;
+        button.onclick=()=>flipSwitch(n.id);
+        return button;
+      }));
+    }
+    const lamps=$("wx-lamps");
+    const outputs=graph.nodes.filter(n=>n.type==="LAMP"), lampKey=JSON.stringify(outputs.map(n=>[n.id,n.label]));
+    if(lamps.dataset.key!==lampKey) {
+      lamps.dataset.key=lampKey;
+      lamps.replaceChildren(...outputs.map(n=>{
+        const output=document.createElement("span");output.dataset.lamp=n.id;return output;
+      }));
+    }
+    updateReadings();
+  }
+  function updateReadings() {
+    const bits=displayValues();
+    for(const button of $("wx-switches").children) {
+      const id=button.dataset.switch;
+      button.textContent=name(id)+" · "+bit(bits[id]);
+      button.setAttribute("aria-pressed",bits[id]===1);
+    }
+    for(const output of $("wx-lamps").children) {
+      const id=output.dataset.lamp;
+      output.textContent=name(id)+" · "+bit(bits[id]);output.className=tone(bits[id]);
+    }
+  }
+  function setMultiple(enabled) {
+    prepareEdit(); multiple=enabled; firstPin=selected=null;
+    camera.setTool("select");renderBoard();showInspector();
+  }
+  $("wx-multiple").onclick=()=>{
+    $("wx-tools-dialog").close();
+    if(!multiple) setMultiple(true);
+    message("Tap each part to select or deselect it. Open Board tools to group your selection.");
+  };
+  $("wx-cancel-selection").onclick=()=>setMultiple(false);
+  function choosePin(start,choices) {
+    firstPin=start;renderBoard();
+    const dialog=$("wx-pin-dialog");
+    $("wx-pin-choices").replaceChildren(...choices.map(end=>{
+      const button=document.createElement("button");button.textContent=end.label;
+      button.onclick=()=>{dialog.close();connect(end.id,end.pin);};
+      return button;
+    }));
+    dialog.showModal();
+  }
+  $("wx-pin-cancel").onclick=()=>$("wx-pin-dialog").close();
+  function touchPin(event) {
+    if(multiple || !wireGesture) return false;
+    const jack=event.target.closest(".jack");
+    const exact=jack && {id:jack.dataset.terminal || jack.closest("[data-node]").dataset.node,pin:Number(jack.dataset.pin)};
+    if(exact && firstPin?.id===exact.id && firstPin.pin===exact.pin) {
+      connect(exact.id,exact.pin);return true;
+    }
+    const choices=wireGesture.nearby(event,firstPin);
+    if(!choices.length) return false;
+    historyIndex=null;settlePlayback();
+    if(choices.length===1) connect(choices[0].id,choices[0].pin);
+    else choosePin(firstPin,choices);
+    return true;
+  }
   function activate(target,extend=false) {
     const part = target.closest("[data-node]"), jack = target.closest(".jack"), edge = target.closest("[data-edge]");
-    if (jack) { historyIndex=null;settlePlayback();connect(jack.dataset.terminal || part.dataset.node,Number(jack.dataset.pin));return; }
     const n = part && nodeById(part.dataset.node);
+    if(multiple && n) {
+      const ids=selectedIds();
+      selectParts(ids.includes(n.id)?ids.filter(id=>id!==n.id):[...ids,n.id]);
+      renderBoard();showInspector();return;
+    }
+    if (jack) { historyIndex=null;settlePlayback();connect(jack.dataset.terminal || part.dataset.node,Number(jack.dataset.pin));return; }
+    if(!part && !edge && firstPin) return;
     if (target.closest(".wx-input-face")) {
       if (n.type==="SWITCH") flipSwitch(n.id);
       else { pressButton(n.id); releaseButton(); }
@@ -878,7 +1040,7 @@
   }
   board.addEventListener("pointerdown",event => {
     const part = event.target.closest("[data-node]");
-    if (!event.isPrimary || event.button!==0) return;
+    if (!event.isPrimary || event.button!==0 || multiple) return;
     const n = part && nodeById(part.dataset.node);
     if (event.target.closest(".wx-input-face")) {
       event.preventDefault();
@@ -935,7 +1097,13 @@
   window.addEventListener("pointerup",endPointer);
   window.addEventListener("pointercancel",()=>{cancelDrag();facePointer=null;releaseButton();});
   window.addEventListener("blur",()=>{cancelDrag();facePointer=null;releaseButton();});
-  board.addEventListener("click",event => { if (!suppressClick) activate(event.target,event.shiftKey); });
+  let lastPointerType="";
+  board.addEventListener("pointerdown",event=>{lastPointerType=event.pointerType;},true);
+  board.addEventListener("click",event => {
+    if(suppressClick) return;
+    if(event.detail && (event.pointerType || lastPointerType)==="touch" && !event.target.closest(".wx-input-face") && touchPin(event)) return;
+    activate(event.target,event.shiftKey);
+  });
   $("wx-sandbox").addEventListener("keydown",event=>{
     if (!(event.ctrlKey||event.metaKey) || event.target.closest("input,select,textarea") || event.altKey) return;
     const key=event.key.toLowerCase();
@@ -955,7 +1123,7 @@
     } else if (["Delete","Backspace"].includes(event.key)) {
       event.preventDefault(); removeSelection();
     } else if (event.key === "Escape") {
-      firstPin = selected = null;
+      multiple=false;firstPin = selected = null;
       if (!playback) { renderBoard(); showInspector(); message(buildHelp); }
     } else if (n && event.key.startsWith("Arrow")) {
       event.preventDefault();
@@ -1038,7 +1206,7 @@
     const x=selection.reduce((sum,n)=>sum+n.x,0)/selection.length, y=selection.reduce((sum,n)=>sum+n.y,0)/selection.length;
     const group=WireComponents.compact(graph,def,def.label,x,y);
     (library.components ||= []).push(def);
-    selected={node:group.id};showLibrary();commit(before,"layout");
+    multiple=false;selected={node:group.id};showLibrary();commit(before,"layout");
     $("wx-group-dialog").close();draftGroup=null;message("Saved "+group.label+" in Add part. Select it to inspect its gates.");
   };
   $("wx-duplicate").onclick=()=>placeComponent(definitionOf(nodeById(selected.node)));
@@ -1096,12 +1264,12 @@
     const circuit=worked?WireWorkshop.build(id):WireWorkshop.starter(id);
     if(worked && id==="lamp") circuit.wires.push({from:"s",to:"q",pin:0});
     if(worked) circuit.workedExample=true;
-    const b={id:"board-"+(library.boards.length+1),name,graph:circuit};
+    const b={id:newBoardId(),name,graph:circuit};
     library.boards.push(b);switchBoard(b.id);
     return name;
   }
   function openLesson(id) {
-    if(graph.lesson===id) return;
+    try {syncLibrary();} catch { /* Use the in-tab boards while storage is unavailable. */ }
     const lastId=library.lastLessonBoard?.[id];
     const existing=library.boards.find(b=>b.id===lastId && b.graph.lesson===id) ||
       library.boards.findLast(b=>b.graph.lesson===id);
@@ -1109,15 +1277,9 @@
     else newLessonBoard(id);
   }
   function restartLesson() {
-    const id=graph.lesson;if(!id)return;
     prepareEdit();
-    if(graph.starter || graph.workedExample) {
-      // A new run uses the learner's own wiring. Copy starter supplies another blank attempt.
-      delete graph.runs;delete graph.runStart;selected=firstPin=null;resetSignals();save();render();message("New run. "+report());return;
-    }
-    const before=JSON.stringify(graph);
-    graph=WireWorkshop.build(id);selected=null;
-    commit(before,"preset");camera.fit();message("New run. "+report());
+    delete graph.runs;delete graph.runStart;selected=firstPin=null;
+    resetSignals();save();render();message("Simulation restarted. "+report());
   }
   function canSaveFeedback() {
     if(graph.lesson!=="feedback" || playback || historyIndex!==null || values.b!==1 || values.c!==0) return false;
@@ -1125,6 +1287,16 @@
   }
   window.WireBench={
     lesson:()=>graph.lesson,openLesson,restartLesson,drawReference,
+    boardName:()=>library.boards.find(b=>b.id===activeId).name,
+    returning:()=>returning,
+    snapshot:()=>({boardId:activeId,camera:camera.snapshot(),firstPin}),
+    restore:view=>{
+      if(!view || !library.boards.some(b=>b.id===view.boardId)) return;
+      switchBoard(view.boardId);
+      camera.restore(view.camera);
+      firstPin=view.firstPin && nodeById(view.firstPin.id)?view.firstPin:null;
+      renderBoard();
+    },
     copyStarter:id=>newLessonBoard(id),
     evidence:()=>{
       const runs=graph.runs || [], runStart=graph.runStart || 0;
@@ -1151,11 +1323,12 @@
       imported.nodes.find(n=>n.id==="q").label=circuit.output;
       const pins={x:[circuit.andTop,circuit.andBottom],y:[circuit.orTop,circuit.orBottom]};
       for(const wire of imported.wires) if(pins[wire.to]) wire.pin=pins[wire.to][wire.pin]==="B"?1:0;
-      const b={id:"import-"+Date.now(),name:"Wokwi diagram",graph:imported};library.boards.push(b);switchBoard(b.id);
+      const b={id:newBoardId(),name:"Wokwi diagram",graph:imported};library.boards.push(b);switchBoard(b.id);
     }
   };
   library=loadLibrary(); activeId=library.active; graph=library.boards.find(b=>b.id===activeId).graph;
   camera=createWireCamera({board,viewport,getBounds:bounds,
+    onBlankTap:touchPin,
     onToolChange:tool=>{
       viewport.dataset.tool=tool; $("wx-select").setAttribute("aria-pressed",tool==="select");
       $("wx-hand").setAttribute("aria-pressed",tool==="hand");
@@ -1163,7 +1336,9 @@
     onZoom:scale=>{ $("wx-zoom-level").textContent=Math.round(scale*100)+"%"; },
     onNavigateStart:()=>{ spaceTarget=null; wireGesture?.cancel(); cancelDrag(); releaseButton(); }});
   wireGesture=createWireGesture({board,portPoint:end=>port(nodeById(end.id),end.pin),routeWire:route,
-    onStart:()=>{ firstPin=null; settlePlayback(); renderBoard(); message("Release on a highlighted pin to connect."); },
-    onConnect:linkPins,onCancel:()=>message(buildHelp)});
-  resetSignals(); render(); showBoards(); showLibrary(); camera.fit(); message(buildHelp);
+    disabled:()=>multiple,
+    onStart:start=>{ settlePlayback(); firstPin=start; renderBoard(); message("Release on a highlighted pin to connect."); },
+    onChoices:choosePin,onConnect:linkPins,onCancel:()=>{firstPin=null;renderBoard();message(buildHelp);}});
+  restoreSignals(library.boards.find(b=>b.id===activeId)); render(); showBoards(); showLibrary(); camera.fit(); message(buildHelp); save();
+  window.addEventListener("pagehide",()=>{releaseButton();settlePlayback();});
 })();

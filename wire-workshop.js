@@ -97,7 +97,7 @@ const WireWorkshop = (() => {
       objective:"Use a wire to carry both switch values to a lamp.",takeaway:"You sent 1 and then 0 down the wire. The lamp followed the switch in both directions.",
       hints:[{text:"Which part lets you choose a value, and which part lets you see it?"},
         {text:"Imagine turning the switch on and then off. What two changes would you look for to tell whether the lamp follows the switch?"},
-        {text:"Find the filled dot on the switch and the hollow dot on the lamp. Click one, then the other, or drag between them."},{text:"Press the colored face of the switch. The number on the lamp shows what reached it."}],
+        {text:"Find the filled dot on the switch and the hollow dot on the lamp. Tap one, then the other, or drag between them."},{text:"Press the colored face of the switch. The number on the lamp shows what reached it."}],
       checks:[["Turn the switch on to light the lamp",h=>transition(h,"s",(a,b)=>a.q===0 && b.s===1 && b.q===1)],["Turn it off to darken the lamp",h=>transition(h,"s",(a,b)=>a.q===1 && b.s===0 && b.q===0)]]},
     {id:"gate",title:"Try two inputs",challenge:"Wire A and B into AND and take its output to the lamp. Try all four switch settings.",
       objective:"Find out when an AND gate outputs 1.",takeaway:"You tested all four settings. Both switches had to be on to light the lamp.",
@@ -297,7 +297,7 @@ const WireWorkshop = (() => {
       const first=flipflop("f",shift?"d":"d0","clk",200,90);
       const second=flipflop("g",shift?first.q:"d1","clk",200,90);
       lamp(shift?"q1":"q0",shift?"Q1":"Q0",first.q,shift?435:870,70);
-      lamp(shift?"q2":"q1",shift?"Q2":"Q1",second.q,shift?695:870,215);
+      lamp(shift?"q2":"q1",shift?"Q2":"Q1",second.q,shift?800:870,215);
       block(first.ids,shift?"Stage 1":"Low bit",shift?335:645,shift?170:78,{Clock:"CLK","Next Q0":"D"});
       block(second.ids,shift?"Stage 2":"High bit",shift?565:645,shift?200:228,{Clock:"CLK",Q:"D","Next Q1":"D"});
     }

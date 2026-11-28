@@ -219,18 +219,68 @@ main.wx-studio[data-layout=closed] { grid-template-columns:minmax(0,1fr); }
   #guided-lesson .bench { grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr); }
   .wx-layout { grid-template-columns:minmax(0,1fr) minmax(190px,.32fr); }
 }
-@media(max-width:730px) {
+.wx-compact-only {display:none}
+.wx-board-actions,.wx-lesson-actions,.wx-tool-lessons,#wx-pin-choices {display:flex;flex-wrap:wrap;gap:6px}
+.wx-board-actions,.wx-lesson-actions {margin:8px 0}
+#wx-board-objective {margin:10px 0 6px;color:#344c39;font-size:15px;line-height:1.4}
+#wx-board-objective:empty,#wx-link-status:empty {display:none}
+#wx-board-objective.achieved {color:#216634;font-weight:650}
+#wx-save-warning {margin:0;padding:8px 14px;background:#fff0cc;color:#583900}
+#wx-selection {padding:5px 0}
+#wx-selection-count {font-weight:650}
+.wx-dialog-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.wx-dialog-head h2 {margin:0}
+#wx-tools-dialog {max-width:min(610px,96vw)}
+#wx-tool-fields {display:grid;gap:8px;margin:12px 0}
+#wx-tool-fields>* {min-width:0;max-width:100%}
+#wx-tools-dialog input {max-width:100%}
+.wx-tool-lessons {margin:12px 0}
+#wx-history-dialog {max-width:min(900px,95vw);width:850px}
+#wx-history-dialog summary {pointer-events:none}
+#wx-pin-choices {margin:12px 0}
+#wx-board .compatible .socket {stroke:#6951ac;fill:#e6dcff;stroke-width:3}
+#wx-challenge #wx-continue {display:block;margin:0 0 14px;font-weight:650}
+#wx-link-status input {max-width:100%}
+@media(max-width:1000px),(max-height:540px) {
   .wx-masthead { height:46px; gap:10px; }
   .wx-masthead .brand { font-size:17px; }
   .wx-masthead .mark { width:25px; height:25px; font-size:22px; }
   .wx-masthead h1 { font-size:16px; }
-  main.wx-studio,main.wx-studio[data-layout=wide] { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,var(--reference-height,45%)) 8px minmax(0,1fr); }
-  main.wx-studio[data-layout=wide] { grid-template-rows:minmax(68px,clamp(0%,calc(var(--reference-height,45%) - 18%),18%)) 8px minmax(0,1fr); }
-  main.wx-studio[data-layout=closed] { grid-template-rows:minmax(0,1fr); }
-  #wx-divider { cursor:row-resize; border:0; border-block:1px solid #cad4c8; }
-  #wx-divider::after { width:34px; height:2px; }
+  main.wx-studio[data-layout] {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #wx-divider,.wx-pane-actions,#wx-open {display:none}
+  [data-pane=board] .wx-reference,[data-pane=lesson] #wx-sandbox {display:none}
+  .wx-compact-only {display:inline-flex}
   .wx-pane-heading { padding:6px 10px; gap:4px 8px; }
   .wx-pane-heading h2 { font-size:16px; }
-  #wx-viewport { height:clamp(200px,30dvh,300px); }
-  .wx-board-strip { margin-bottom:6px; padding:5px 0; }
+  #wx-challenge {margin-inline:auto;max-width:46rem}
+  .wx-reference>.wx-pane-heading {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .wx-reference>.wx-pane-heading h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #wx-open-board {align-items:center;background:#284a35;color:white;border-radius:6px;padding:8px 12px;font-size:14px;font-weight:650;min-height:40px}
+  #wx-sandbox>.wx-pane-heading {justify-content:flex-start}
+  #wx-sandbox .wx-board-strip,#wx-sandbox .wx-palette,#wx-sandbox .wx-inspector,#wx-sandbox .wx-board-head,
+  #wx-sandbox .wx-gestures,#wx-sandbox #wx-history,#wx-sandbox [for=wx-preset],#wx-sandbox #wx-preset {display:none}
+  #wx-sandbox .wx-layout {display:block}
+  .wx-sandbox-body {padding:0 8px 12px}
+  #wx-viewport {height:clamp(220px,44dvh,520px)}
+  .wx-stage .wx-zoom {position:static;justify-content:flex-end;border:0;border-block:1px solid var(--line);border-radius:0;box-shadow:none}
+  #wx-sandbox .wx-zoom button,.wx-board-actions button,#wx-tools-dialog button,#wx-pin-dialog button,#wx-switches button {min-height:40px;min-width:40px}
+  #wx-switches {display:flex;flex-wrap:wrap;gap:5px;padding:6px 8px}
+  #wx-switches:empty {display:none}
+  #wx-lamps {display:flex;flex-wrap:wrap;gap:5px 15px;padding:0 10px 7px;font:600 14px var(--mono)}
+  #wx-lamps:empty {display:none}
+  #wx-lamps .one {color:var(--logic-high)}
+  #wx-lamps .zero {color:var(--logic-low)}
+  .wx-wiring-tip {display:block;margin:0 0 15px;color:#465d4a;font-size:14px;line-height:1.45}
+  #wx-sandbox #wx-switches [aria-pressed=true] {background:#d8efce;border-color:#608759}
+  #wx-sandbox .wx-command {margin:0 0 6px}
+  #wx-sandbox .wx-edits {margin-left:0}
+  #wx-sandbox .wx-board-actions,#wx-sandbox .wx-command {display:inline-flex;vertical-align:middle;flex-wrap:wrap;margin-right:5px}
+  #wx-message {padding:8px 10px}
+}
+@media(max-height:540px) and (min-width:550px) {
+  .wx-masthead {height:34px}
+  #wx-sandbox>.wx-pane-heading {padding-block:3px}
+  #wx-board-objective {margin:4px 0}
+  #wx-viewport {height:clamp(155px,44dvh,235px)}
+  .wx-board-actions {margin-block:2px}
 }

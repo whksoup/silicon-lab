@@ -18,7 +18,7 @@ from uuid import UUID
 
 ROOT = Path(__file__).resolve().parent
 NOTES_DB = ROOT / "components-notes.sqlite3"
-ASSETS = {"index.html", "app.js", "scene.js", "style.css", "two-gates.html",
+ASSETS = {"index.html", "app.js", "inverter-tutor.js", "scene-review.js", "scene.js", "style.css", "two-gates.html",
           "wire-explainers.html", "wire-explainers.css", "wire-explainers.js", "wire-model.js",
           "wire-components.js", "wire-workshop.js", "wire-camera.js", "wire-gesture.js", "wire-workspace.js", "lesson-embed.js",
           "components.html", "components.css", "components.js", "component-model.js", "model-view.js",
@@ -126,6 +126,11 @@ def lesson_notes(note=None, resolution=None):
                        (resolution["resolved"], resolution["id"], resolution["resolved"]))
         return [dict(row, resolved=bool(row["resolved"])) for row in
                 db.execute("SELECT id, scene, text, resolved, revision FROM notes ORDER BY rowid DESC")]
+
+
+class LabServer(ThreadingHTTPServer):
+    # A reload can request the board's scripts and styles at the same time.
+    request_queue_size = 64
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -240,7 +245,7 @@ def main():
     parser.add_argument("--module", choices=("lamp", "components", "inverter"),
                         help="Open this prototype in the module picker.")
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+    with LabServer(("127.0.0.1", args.port), Handler) as server:
         server.codex = find_codex()
         server.address = "127.0.0.1:" + str(server.server_port)
         url = "http://" + server.address

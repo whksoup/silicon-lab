@@ -141,6 +141,7 @@ function createWireCamera(options) {
   }
   function pointerDown(event) {
     if (destroyed) return;
+    suppressClickUntil=0;
     const touch = event.pointerType === "touch";
     const navButton = event.button === 1 || event.button === 2;
     const spacePan = event.button === 0 && spaceDown && !editable(event.target);
@@ -164,7 +165,8 @@ function createWireCamera(options) {
     if (!active) return;
     if (active.kind === "pan" && active.pointerId === event.pointerId) {
       stop(event);
-      if (Math.hypot(event.clientX-active.x,event.clientY-active.y) > 3) active.moved = true;
+      if(!active.moved && Math.hypot(event.clientX-active.x,event.clientY-active.y)<=3) return;
+      active.moved=true;
       centerX -= (event.clientX - active.x) / scale;
       centerY -= (event.clientY - active.y) / scale;
       active.x = event.clientX; active.y = event.clientY;
@@ -188,7 +190,9 @@ function createWireCamera(options) {
     if ((active.kind === "pan" && active.pointerId === event.pointerId) ||
         (active.kind === "pinch" && active.ids.includes(event.pointerId))) {
       if (event.cancelable) stop(event);
-      if (active.moved) suppressClickUntil = Date.now() + 350;
+      if(event.type==="pointerup" && event.pointerType==="touch" && !active.moved && tool==="select")
+        options.onBlankTap?.(event);
+      if (active.moved || event.pointerType==="touch") suppressClickUntil = Date.now() + 350;
       if (active.kind === "pinch") {
         const remaining = active.ids.filter(id => pointers.has(id));
         if (remaining.length) {

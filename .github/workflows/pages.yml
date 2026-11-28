@@ -1,0 +1,103 @@
+name: Silicon Lab Pages
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish {0}', inputs.revision) || format('Verify {0}', github.sha) }}
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA on main to publish or republish
+        type: string
+        required: true
+      devices_verified:
+        description: This revision passed on physical iPhone Safari and Android Chrome
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate deliberate release selection
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REVISION: ${{ inputs.revision }}
+          VERIFIED: ${{ inputs.devices_verified }}
+          DEFERRED_REVISION: ${{ vars.PAGES_DEVICE_CHECK_DEFERRAL_SHA }}
+        run: |
+          [[ "$GITHUB_REF" == "refs/heads/main" ]]
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$VERIFIED" == "true" ]]; then
+            echo "Physical phone checks confirmed for $REVISION." >> "$GITHUB_STEP_SUMMARY"
+          else
+            [[ "$REVISION" == "$DEFERRED_REVISION" ]]
+            echo "Physical phone checks deferred by release owner for $REVISION." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm selected revision is on main
+        if: github.event_name == 'workflow_dispatch'
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test tests/*.test.cjs
+      - name: Install release check browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pages-check" playwright@1.62.1
+          "$RUNNER_TEMP/pages-check/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pages-check/node_modules" >> "$GITHUB_ENV"
+      - name: Exercise Pages, launcher and storage compatibility
+        run: python tests/verify_pages.py
+      - name: Exercise workshop touch and desktop controls
+        env:
+          CHROME_CHANNEL: chromium
+        run: node tests/workshop-browser.cjs
+      - name: Package the selected revision
+        if: github.event_name == 'workflow_dispatch'
+        run: python scripts/build_pages.py "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    concurrency:
+      group: silicon-lab-pages-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy selected revision
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - name: Check anonymous public files against the selected revision
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python3 scripts/build_pages.py "$RUNNER_TEMP/expected"
+          python3 scripts/verify_public.py "$SITE_URL" "$RUNNER_TEMP/expected"
+          echo "Verified $(git rev-parse HEAD) at $SITE_URL" >> "$GITHUB_STEP_SUMMARY"

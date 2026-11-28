@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="components.css">
   <script defer src="model-view.js"></script>
   <script defer src="component-model.js"></script>
+  <!-- local-only -->
+  <script defer src="scene-review.js"></script>
+  <!-- /local-only -->
   <script defer src="components.js"></script>
 <script defer src="lesson-embed.js"></script></head>
 <body>
@@ -70,6 +73,7 @@
   </main>
       <aside class="side" aria-label="Layer notebook and scene review">
         <button id="notebook" class="notebook"><span class="book-symbol"><i data-icon="layers"></i></span><span><strong>Layer notebook</strong><small>Revisit the layers you've seen</small></span><i data-icon="chevron"></i></button>
+        <!-- local-only -->
         <section class="extra lesson-notes" aria-labelledby="notesTitle">
           <div class="notes-head"><h2 id="notesTitle">Scene notes</h2><span id="noteScene"></span></div>
           <form id="noteForm">
@@ -80,6 +84,7 @@
           <p id="noteCount" hidden></p>
           <ul id="savedNotes" aria-label="Saved notes"></ul>
         </section>
+        <!-- /local-only -->
       </aside>
   </div>
   <dialog id="layers" aria-labelledby="layersTitle">
